@@ -39,6 +39,11 @@
 #     direction as ANCOM-BC2 (later level vs earlier level); before they
 #     were log2(group1 / group2). The global DESeq2 result (used when there
 #     are only 2 groups) is unchanged: log2(second level / first level).
+#
+# Change 2026-12: ASVs not assigned at a rank are named
+# "<lowest known rank>_unclassified" and tested as their own taxon at that
+# rank (before, they were left out of the tests at that rank). Summary per
+# rank in unclassified_per_rank.tsv.
 
 rm(list = ls())
 options(warn = -1)
@@ -178,6 +183,37 @@ if (nrow(tax_table(physeq)) < 50) {
     write.table("warning_size_taxo", outfile, sep = "\t", row.names = FALSE)
 }
 
+# Unclassified ranks (2026-12). An ASV not assigned at a rank (NA) is named
+# after its lowest assigned rank + "_unclassified" (e.g. Genus
+# "Trichostomatia_unclassified"), so it is tested as its own taxon at that
+# rank. Before, microbiome::aggregate_taxa() pooled all such ASVs into one
+# "Unknown" taxon whose name matched none of its ASVs at the filtering step
+# below, so they were left out of the tests at that rank (tested only at the
+# higher rank). The "_unclassified" suffix keeps them apart from real taxa
+# with the same name (SILVA has a genus "Trichostomatia").
+tax_mat <- as(tax_table(physeq), "matrix")
+tax_ranks <- intersect(taxa, colnames(tax_mat))
+last_known <- rep(NA_character_, nrow(tax_mat))
+for (r in tax_ranks) {
+    v <- tax_mat[, r]
+    missing_rank <- is.na(v) | v == ""
+    tax_mat[missing_rank, r] <- ifelse(is.na(last_known[missing_rank]), "Unassigned",
+                                       paste0(last_known[missing_rank], "_unclassified"))
+    known <- !missing_rank
+    last_known[known] <- sub("^[a-z]__", "", v[known])
+}
+tax_table(physeq) <- tax_table(tax_mat)
+asv_reads <- taxa_sums(physeq)
+unclassified_summary <- do.call(rbind, lapply(tax_ranks, function(r) {
+    u <- grepl("_unclassified$|^Unassigned$", tax_mat[, r])
+    data.frame(Rank = r, ASV_unclassified = sum(u), ASV_total = length(u),
+               Reads_unclassified_pct = round(100 * sum(asv_reads[u]) / sum(asv_reads), 2))
+}))
+cat("Unclassified ASVs per rank (named <lowest known rank>_unclassified):\n")
+print(unclassified_summary, row.names = FALSE)
+write.table(unclassified_summary, paste(dir_out2, "/unclassified_per_rank.tsv", sep = ""),
+            sep = "\t", row.names = FALSE, quote = FALSE)
+
 meta_df   <- as.data.frame(sample_data(physeq))
 group_col <- args[3]
 
@@ -225,7 +261,9 @@ for (i in 2:length(taxa)) {
 
     groups_local <- unique(meta_df[[group_col]])
 
-    # Prevalence filtering: keep taxa present in at least frac of samples in each group.
+    # Prevalence filtering: keep a taxon if, in at least one group, it has
+    # >= min_count reads in >= frac of that group's samples (union over groups,
+    # so a taxon lost in one group is kept).
     taxa_to_keep <- c()
     strsplit_args <- as.numeric(strsplit(args[5], ",")[[1]])
 
@@ -245,6 +283,12 @@ for (i in 2:length(taxa)) {
                                      function(x) paste(na.omit(x), collapse = "|"))
 
     asv_to_keep        <- rownames(tax_table_df[tax_table_df$taxon_full %in% taxa_to_keep, , drop = FALSE])
+    # Every retained taxon must map back to its ASVs (none since the
+    # unclassified ranks are named above); report any that does not.
+    missing_taxa <- setdiff(taxa_to_keep, tax_table_df$taxon_full)
+    if (length(missing_taxa) > 0)
+        cat("[", taxa[i], "] WARNING: retained taxa with no matching ASV (left out): ",
+            paste(missing_taxa, collapse = "; "), "\n", sep = "")
     physeq_asv_filtered <- prune_taxa(asv_to_keep, physeq)
     physeq_filtered_tmp <- aggregate_taxa(physeq_asv_filtered, taxa[i])
 
