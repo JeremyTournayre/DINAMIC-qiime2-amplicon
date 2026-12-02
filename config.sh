@@ -29,10 +29,8 @@ PIPELINE_R_LIBS="/home/jtournayre/R/x86_64-pc-linux-gnu-library/4.5"
 export PIPELINE_R_LIBS
 export R_LIBS_USER="$PIPELINE_R_LIBS"
 
-# --- Vendored / patched dependencies ----------------------------------------
-# Local patched copy of ANCOMBC sourced by run_ancombc.R.
-ANCOMBC_DIR="$PIPELINE_DIR/bin/tools/ANCOMBC-2025_02_20"
-export ANCOMBC_DIR
+# ANCOMBC: run_ancombc.R loads the installed package (no local copy since
+# 2026-12); its version is printed in the log.
 
 # libstdc++ shim injected via LD_LIBRARY_PATH. Optional: set to "" to disable.
 LIBSTDCXX_LIB="/home/jtournayre/work/.conda/envs/myenv_libstdcxx/lib"

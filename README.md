@@ -15,6 +15,12 @@ sequencing data (QIIME2, DADA2, ANCOM-BC2, DESeq2, LEfSe, IndicSpecies).
 - Perl with `Text::CSV`
 - `dos2unix`, `unzip`
 
+ANCOMBC is the installed Bioconductor package; `run_ancombc.R` prints the
+version used in its log. Versions before 2.16 import `CVXR::solve`, which
+CVXR 1.9 no longer exports: with CVXR >= 1.9, install ANCOMBC >= 2.16.
+(Up to tag `Alterfi_2026_11_16`, a patched copy of ANCOMBC 2.9.1 was
+shipped in `bin/tools/`.)
+
 All machine-specific paths (conda environment name, R library path,
 database location) are set once in `config.sh`.
 

@@ -1,8 +1,7 @@
 # run_ancombc.R
 # Runs differential abundance analysis at each taxonomic level using
-# ANCOM-BC2, DESeq2, LEfSe and IndicSpecies.  A patched local copy of
-# ANCOMBC is sourced from the directory pointed to by the ANCOMBC_DIR
-# environment variable (set in config.sh).
+# ANCOM-BC2, DESeq2, LEfSe and IndicSpecies. ANCOMBC is the installed
+# package (library(ANCOMBC)); its version is printed in the log.
 #
 # Author: Jeremy Tournayre
 #
@@ -48,6 +47,12 @@
 # Change 2026-12: set.seed(42) right before each multipatt() call, so
 # IndicSpecies p-values are reproducible whatever ran before in the script
 # (before, the seed was only set once at the top).
+#
+# Change 2026-12: the installed ANCOMBC package is used instead of the
+# patched local copy bin/tools/ANCOMBC-2025_02_20 (ANCOMBC 2.9.1 with one
+# change in R/data_sanity_check.R: aggregated taxa named with their full
+# path). That renaming is now done here on the ancombc2() output (see
+# rename_ancombc_taxa()), and config.sh no longer sets ANCOMBC_DIR.
 
 rm(list = ls())
 options(warn = -1)
@@ -64,14 +69,8 @@ if (nzchar(user_lib)) .libPaths(user_lib)
 
 library(cowplot)
 
-# Source the local patched copy of ANCOMBC.
-ancombc_dir <- Sys.getenv("ANCOMBC_DIR")
-if (!nzchar(ancombc_dir)) stop("ANCOMBC_DIR is not set. Check config.sh.")
-tmp_getwd   <- getwd()
-setwd(ancombc_dir)
-script_files <- list.files(path = "R", pattern = "\\.R$", full.names = TRUE)
-for (file in script_files) source(file)
-setwd(tmp_getwd)
+library(ANCOMBC)
+cat("ANCOMBC ", as.character(packageVersion("ANCOMBC")), " (", dirname(find.package("ANCOMBC")), ")\n", sep = "")
 
 library(lefser)
 library(Cairo)
@@ -149,6 +148,24 @@ perm_control <- function(blk) {
                     label = paste0("free (fallback: only ", np, " within-block permutations)")))
     }
     return(list(ctrl = ctrl, label = "within_block"))
+}
+# Rename the taxa of an ancombc2() output from the aggregate_taxa() row
+# names to their full path. lookup = full path named by aggregate_taxa()
+# row name, from the same aggregate_taxa() call that ancombc2() makes with
+# tax_level. Stops if a name is unknown (e.g. a future ANCOMBC version
+# naming taxa differently) rather than writing wrong names.
+rename_ancombc_taxa <- function(out, lookup, level) {
+    for (el in c("res", "res_global", "res_pair", "res_dunn", "res_trend", "zero_ind")) {
+        d <- out[[el]]
+        if (!is.data.frame(d) || !"taxon" %in% names(d)) next
+        unknown <- setdiff(d$taxon, names(lookup))
+        if (length(unknown) > 0)
+            stop("[", level, "] ANCOM-BC2 taxa not found in the aggregated taxonomy (",
+                 el, "): ", paste(unknown, collapse = "; "))
+        d$taxon <- unname(lookup[d$taxon])
+        out[[el]] <- d
+    }
+    out
 }
 sample_data(physeq) <- meta
 
@@ -549,6 +566,13 @@ for (i in 2:length(taxa)) {
                 NULL
             }
         )
+        # ancombc2() names the aggregated taxa after the row names of
+        # microbiome::aggregate_taxa() (short names, made unique with the
+        # full path when two taxa share a name): rename them to the full
+        # path used everywhere else in this script ("d__Bacteria|...|Genus").
+        if (!is.null(out))
+            out <- rename_ancombc_taxa(out, setNames(tax_asv_filtered$taxon_full,
+                                                     rownames(tax_asv_filtered)), taxa[i])
         if (is.null(out)) {
             # ancombc2() failed, e.g. a single taxon left once its structural
             # zeros are set aside (no bias correction possible with one
