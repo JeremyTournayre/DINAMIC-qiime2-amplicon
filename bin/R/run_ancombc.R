@@ -44,12 +44,18 @@
 # "<lowest known rank>_unclassified" and tested as their own taxon at that
 # rank (before, they were left out of the tests at that rank). Summary per
 # rank in unclassified_per_rank.tsv.
+#
+# Change 2026-12: set.seed(42) right before each multipatt() call, so
+# IndicSpecies p-values are reproducible whatever ran before in the script
+# (before, the seed was only set once at the top).
 
 rm(list = ls())
 options(warn = -1)
 
-# Fixed seed for reproducibility of multipatt's (IndicSpecies) random
-# permutations below.
+# Fixed seed. multipatt (IndicSpecies) p-values come from random
+# permutations: the seed is also reset to 42 right before each multipatt()
+# call, so its p-values no longer depend on what drew random numbers
+# earlier in the script (change 2026-12).
 set.seed(42)
 
 # Load R library path from environment (set in config.sh).
@@ -429,6 +435,7 @@ for (i in 2:length(taxa)) {
         # Relative abundances; permutations restricted within blocks when a
         # block is used.
         pc_is <- perm_control(if (use_block) mapping[[block_var]] else NULL)
+        set.seed(42)   # same permutations whatever ran before (see header)
         results_ind    <- multipatt(t(rel_filt), mapping[, args[3]], func = "IndVal.g",
                                     control = pc_is$ctrl)
         results_ind    <- results_ind$sign
@@ -453,6 +460,7 @@ for (i in 2:length(taxa)) {
                     subset_data  <- t(rel_filt)[subset_idx, ]
                     subset_grps  <- as.factor(as.character(mapping[subset_idx, args[3]]))
                     pc_pw        <- perm_control(if (use_block) mapping[subset_idx, block_var] else NULL)
+                    set.seed(42)
                     res_pw_is    <- multipatt(subset_data, subset_grps, func = "IndVal.g",
                                               control = pc_pw$ctrl)
                     pvals        <- res_pw_is$sign
