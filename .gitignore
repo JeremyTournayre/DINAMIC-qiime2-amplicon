@@ -5,6 +5,9 @@ input copy.tsv
 VERSION
 get_quality_data.txt
 
+# Third-party code downloaded once (see README), not redistributed here
+external/
+
 # Per-job runtime files
 old
 input_all.tsv

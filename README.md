@@ -9,17 +9,40 @@ sequencing data (QIIME2, DADA2, ANCOM-BC2, DESeq2, LEfSe, IndicSpecies).
 
 - QIIME2 (amplicon distribution), installed via conda
 - R with the following packages: `qiime2R`, `phyloseq`, `vegan`,
-  `pairwiseAdonis`, `ape`, `ANCOMBC`, `DESeq2`, `indicspecies`, `lefser`,
+  `pairwiseAdonis`, `ape`, `DESeq2`, `indicspecies`, `lefser`,
   `cowplot`, `Cairo`, `data.table`, `doSNOW`, `doRNG`, `microbiome`,
-  `openxlsx`, `qiime2R`
+  `openxlsx`, `qiime2R`, plus the packages ANCOMBC imports (see below)
+- ANCOMBC 2.9.1 source, downloaded once (see below)
 - Perl with `Text::CSV`
 - `dos2unix`, `unzip`
 
-ANCOMBC is the installed Bioconductor package; `run_ancombc.R` prints the
-version used in its log. Versions before 2.16 import `CVXR::solve`, which
-CVXR 1.9 no longer exports: with CVXR >= 1.9, install ANCOMBC >= 2.16.
-(Up to tag `Alterfi_2026_11_16`, a patched copy of ANCOMBC 2.9.1 was
-shipped in `bin/tools/`.)
+### ANCOMBC (tested version: 2.9.1)
+
+`run_ancombc.R` reads the official ANCOMBC 2.9.1 source (GitHub commit
+`9c64f9f`), the version tested with this pipeline. Download it once into
+`external/` (git-ignored, not redistributed here), from the pipeline root
+(the folder containing `config.sh`):
+
+```bash
+mkdir -p external && cd external
+curl -L https://github.com/FrederickHuangLin/ANCOMBC/archive/9c64f9f8807e52fc6482e7e91906417a0b18a7d7.tar.gz | tar xz
+```
+
+`config.sh` points `ANCOMBC_SRC_DIR` to that folder; the script stops with
+this command if it is missing. The source is read with `source()` rather
+than installed, because ANCOMBC < 2.16 cannot be installed next to
+CVXR >= 1.9 (it imports `CVXR::solve`, used only by the trend test, which
+this pipeline does not run; do not enable it with this setup). The
+packages ANCOMBC imports (`Imports` in its `DESCRIPTION`: `DescTools`,
+`lme4`, `nloptr`, ...) must still be installed in R. `ANCOMBC_SRC_DIR`
+unset (e.g. `config.sh` not sourced) is an error.
+
+To use the installed ANCOMBC package instead, set `ANCOMBC_SRC_DIR=""` in
+`config.sh`: the log then warns that this version has not been tested
+(default options and results may differ between ANCOMBC versions). The
+ANCOMBC version used is always printed in the log. Up to tag
+`Alterfi_2026_11_16`, a patched copy of ANCOMBC 2.9.1 was shipped in
+`bin/tools/`.
 
 All machine-specific paths (conda environment name, R library path,
 database location) are set once in `config.sh`.
