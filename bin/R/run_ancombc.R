@@ -48,7 +48,8 @@
 #
 # Change 2026-12: set.seed(42) right before each multipatt() call, so
 # IndicSpecies p-values are reproducible whatever ran before in the script
-# (before, the seed was only set once at the top).
+# (before, the seed was only set once at the top). Same for each lefser()
+# call (lefser jitters tied values with rnorm before its LDA).
 #
 # Change 2026-12: the patched local copy bin/tools/ANCOMBC-2025_02_20
 # (ANCOMBC 2.9.1 with one change in R/data_sanity_check.R: aggregated taxa
@@ -556,6 +557,10 @@ for (i in 2:length(taxa)) {
                     assays  = list(rel_abs = subset_data),
                     colData = data.frame(class = subset_grps)
                 )
+                # lefser adds a tiny random jitter (rnorm, createUniqueValues)
+                # to tied values before the LDA: reset the seed, as for
+                # multipatt, so its scores do not depend on earlier draws.
+                set.seed(42)
                 res_lefse <- lefser(se, classCol = "class",
                                     kruskal.threshold = 0.05, wilcox.threshold = 0.05)
                 if (nrow(res_lefse) > 0) {
