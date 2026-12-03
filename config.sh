@@ -29,13 +29,18 @@ PIPELINE_R_LIBS="/home/jtournayre/R/x86_64-pc-linux-gnu-library/4.5"
 export PIPELINE_R_LIBS
 export R_LIBS_USER="$PIPELINE_R_LIBS"
 
-# ANCOMBC source read by run_ancombc.R: official ANCOMBC 2.9.1 (GitHub
-# commit 9c64f9f), the version tested with this pipeline. Not in the
-# repository (external/ is git-ignored): download it once, see README.
-# Set to "" to load the installed ANCOMBC package instead (untested version:
-# a warning is printed in the log).
-ANCOMBC_SRC_DIR="$PIPELINE_DIR/external/ANCOMBC-9c64f9f8807e52fc6482e7e91906417a0b18a7d7"
-export ANCOMBC_SRC_DIR
+# ANCOMBC version used by run_ancombc.R: one of the versions listed in
+# bin/ancombc_versions.tsv. Its source is not in the repository: download it
+# once into external/ (git-ignored) with
+#     bash bin/get_ancombc.sh          # this version
+#     bash bin/get_ancombc.sh 2.9.1    # another listed version
+# It can be overridden at launch without editing this file, e.g.
+#     ANCOMBC_VERSION=2.9.1 perl launch.pl input.tsv
+# Results folders already done are not rerun with a new version (the log
+# warns): see README, "Provenance and rerunning differential abundance".
+ANCOMBC_VERSION="${ANCOMBC_VERSION:-2.16.0}"
+ANCOMBC_SRC_DIR="$PIPELINE_DIR/external/ANCOMBC-$ANCOMBC_VERSION"
+export ANCOMBC_VERSION ANCOMBC_SRC_DIR
 
 # libstdc++ shim injected via LD_LIBRARY_PATH. Optional: set to "" to disable.
 LIBSTDCXX_LIB="/home/jtournayre/work/.conda/envs/myenv_libstdcxx/lib"

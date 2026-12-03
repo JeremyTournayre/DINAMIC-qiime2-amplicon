@@ -45,6 +45,7 @@ PROVENANCE_FILE="$TARGET_DIR/PROVENANCE.txt"
     echo "Pipeline run started: $(date -Iseconds)"
     echo "Pipeline directory:   $PIPELINE_DIR"
     echo "QIIME2 environment:   $CONDA_ENV_QIIME2 (from config.sh)"
+    echo "ANCOMBC version:      $ANCOMBC_VERSION (from config.sh; per results folder: PROVENANCE.txt)"
     if git -C "$PIPELINE_DIR" rev-parse --is-inside-work-tree &>/dev/null; then
         echo "Git commit:  $(git -C "$PIPELINE_DIR" rev-parse HEAD)"
         echo "Git tag:     $(git -C "$PIPELINE_DIR" describe --tags --always)"
@@ -111,6 +112,7 @@ echo "vsearch            $VSEARCH"
 echo "vsearch_minh       $VSEARCH_MINH"
 echo "vsearch_mindiv     $VSEARCH_MINDIV"
 echo "ANCOMBC_Nb_Perc    $ANCOMBC_NB_PERC"
+echo "ANCOMBC version    $ANCOMBC_VERSION"
 # Blocking factor (optional input.tsv column "block", e.g. Animal): a
 # mapping.tsv column added as covariate to PERMANOVA (QIIME2 adonis and
 # vegan), ANCOM-BC2, DESeq2, IndicSpecies (restricted permutations) and the
@@ -1269,6 +1271,13 @@ do
 			conda deactivate
 			Rscript $RSCRIPTS_DIR/run_ancombc.R $dir_filt_feature $dir_table/$TAX_PREFIX-taxonomy.qza $COMPARISON $BOXPLOT $ANCOMBC_NB_PERC $BLOCK
 			echo "DONE: Rscript ANCOM-BC"
+		else
+			# Already done: not rerun. Warn when the folder's PROVENANCE.txt
+			# shows another configuration (ANCOMBC/R/package versions,
+			# run_ancombc.R commit) than the current one.
+			conda deactivate
+			Rscript $RSCRIPTS_DIR/check_da_provenance.R $dir_filt_feature/$ANCOMBC_NB_PERC
+			activate_qiime2
 		fi
 	
 		echo 'perl '"$PLSCRIPTS_DIR"'/merged_da_results.pl '"$dir_filt_feature"' '"$ANCOMBC_NB_PERC"

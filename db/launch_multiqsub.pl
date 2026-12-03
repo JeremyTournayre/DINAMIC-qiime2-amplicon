@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# db/launch_db_multipleqsub.pl
+# db/launch_multiqsub.pl
 # Splits db/input.tsv into one single-row file per classifier target, then
 # submits one qsub job per target so each classifier build runs in parallel.
 #
@@ -9,14 +9,14 @@
 # running this script:
 #   source ../config.sh
 #   activate_qiime2
-#   perl launch_db_multipleqsub.pl input.tsv
+#   perl launch_multiqsub.pl input.tsv
 #
 # Each qsub job starts in a fresh shell that does NOT inherit CONDA_ENV_QIIME2
 # from your interactive shell. This script reads it here (from the currently
 # active environment) and passes it explicitly to every submitted job via
 # `qsub -v`, so all jobs build under the SAME QIIME2 version you activated.
 #
-# Usage:  perl launch_db_multipleqsub.pl [input_file]   (defaults to input.tsv)
+# Usage:  perl launch_multiqsub.pl [input_file]   (defaults to input.tsv)
 #
 # Each submitted job runs: perl launch_db.pl input_arg_qsub/<input_file>/<N>
 # which builds exactly one classifier, using the same run.conf-based

@@ -1,11 +1,11 @@
 #!/usr/bin/perl
-# launch_multipleqsub.pl
+# launch_multiqsub.pl
 # Splits the input file into one single-row file per target, then submits
 # one qsub job per target so each analysis runs in parallel on the cluster.
 #
 # Author: Jeremy Tournayre
 #
-# Usage:  perl launch_multipleqsub.pl [input_file]   (defaults to input.txt)
+# Usage:  perl launch_multiqsub.pl [input_file]   (defaults to input.tsv)
 #
 # Each submitted job runs: perl launch.pl input_arg_qsub/<input_file>/<N>
 # which processes exactly one target, using the same run.conf-based interface

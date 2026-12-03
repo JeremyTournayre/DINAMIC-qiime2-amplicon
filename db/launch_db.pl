@@ -18,7 +18,7 @@
 #
 # The QIIME2 environment must be activated (or CONDA_ENV_QIIME2 exported)
 # before running this script directly. When submitted via
-# launch_db_multipleqsub.pl, CONDA_ENV_QIIME2 arrives already injected via
+# launch_multiqsub.pl, CONDA_ENV_QIIME2 arrives already injected via
 # `qsub -v` and is used as-is — build_classifier.sh re-activates this same
 # environment explicitly for each job anyway.
 
@@ -26,7 +26,7 @@ use strict;
 use warnings;
 
 # If CONDA_ENV_QIIME2 is already set in this shell's environment (e.g.
-# injected by `qsub -v CONDA_ENV_QIIME2=...` from launch_db_multipleqsub.pl,
+# injected by `qsub -v CONDA_ENV_QIIME2=...` from launch_multiqsub.pl,
 # or exported manually before running this script directly), use it as-is —
 # do NOT silently re-read config.sh's default, which could disagree with
 # what the person actually activated.
@@ -73,7 +73,7 @@ foreach (sort keys %targets) {
     `mkdir -p $dir` unless -d $dir;
 
     # Dedicated subdirectories for per-job run.conf and log files, mirroring
-    # launch.pl's convention. Required because launch_db_multipleqsub.pl can
+    # launch.pl's convention. Required because launch_multiqsub.pl can
     # dispatch input.tsv rows as separate concurrent qsub jobs: if two rows
     # ever shared the same DB_TARGET name (e.g. by mistake), a run.conf path
     # derived only from $dir would be the SAME file for both jobs, letting

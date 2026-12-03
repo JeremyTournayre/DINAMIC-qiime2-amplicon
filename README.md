@@ -9,40 +9,66 @@ sequencing data (QIIME2, DADA2, ANCOM-BC2, DESeq2, LEfSe, IndicSpecies).
 
 - QIIME2 (amplicon distribution), installed via conda
 - R with the following packages: `qiime2R`, `phyloseq`, `vegan`,
-  `pairwiseAdonis`, `ape`, `DESeq2`, `indicspecies`, `lefser`,
-  `cowplot`, `Cairo`, `data.table`, `doSNOW`, `doRNG`, `microbiome`,
-  `openxlsx`, `qiime2R`, plus the packages ANCOMBC imports (see below)
-- ANCOMBC 2.9.1 source, downloaded once (see below)
+  `pairwiseAdonis`, `ape`, `DESeq2`, `indicspecies`, `lefser`, `permute`,
+  `microbiome`, `cowplot`, `Cairo`, `ggplot2`, `gridExtra`, `data.table`,
+  `dplyr`, `tidyr`, `purrr`, `stringr`, `doSNOW`, `doRNG`, `cluster`,
+  `fossil`, `openxlsx`, plus the packages ANCOMBC imports (see below)
+- ANCOMBC source, downloaded once (see below)
 - Perl with `Text::CSV`
-- `dos2unix`, `unzip`
+- `dos2unix`, `unzip`, `curl`
 
-### ANCOMBC (tested version: 2.9.1)
+### ANCOMBC
 
-`run_ancombc.R` reads the official ANCOMBC 2.9.1 source (GitHub commit
-`9c64f9f`), the version tested with this pipeline. Download it once into
-`external/` (git-ignored, not redistributed here), from the pipeline root
-(the folder containing `config.sh`):
+The ANCOMBC version is a global setting, `ANCOMBC_VERSION` in `config.sh`
+(default: 2.16.0, the latest Bioconductor release). The versions known to
+the pipeline, with their download URLs, are listed in
+`bin/ancombc_versions.tsv` (2.9.1: the version of the Alterfi article;
+2.16.0). Download the source once per version into `external/`
+(git-ignored, not redistributed here):
 
 ```bash
-mkdir -p external && cd external
-curl -L https://github.com/FrederickHuangLin/ANCOMBC/archive/9c64f9f8807e52fc6482e7e91906417a0b18a7d7.tar.gz | tar xz
+bash bin/get_ancombc.sh          # version set in config.sh
+bash bin/get_ancombc.sh 2.9.1    # another listed version
 ```
 
-`config.sh` points `ANCOMBC_SRC_DIR` to that folder; the script stops with
-this command if it is missing. The source is read with `source()` rather
-than installed, because ANCOMBC < 2.16 cannot be installed next to
-CVXR >= 1.9 (it imports `CVXR::solve`, used only by the trend test, which
-this pipeline does not run; do not enable it with this setup). The
-packages ANCOMBC imports (`Imports` in its `DESCRIPTION`: `DescTools`,
-`lme4`, `nloptr`, ...) must still be installed in R. `ANCOMBC_SRC_DIR`
-unset (e.g. `config.sh` not sourced) is an error.
+`run_ancombc.R` stops with this command when the version is missing, and
+checks that the folder contains the version requested. To use another
+version for one launch without editing `config.sh`:
 
-To use the installed ANCOMBC package instead, set `ANCOMBC_SRC_DIR=""` in
-`config.sh`: the log then warns that this version has not been tested
-(default options and results may differ between ANCOMBC versions). The
-ANCOMBC version used is always printed in the log. Up to tag
-`Alterfi_2026_11_16`, a patched copy of ANCOMBC 2.9.1 was shipped in
-`bin/tools/`.
+```bash
+ANCOMBC_VERSION=2.9.1 perl launch.pl input.tsv
+```
+
+The source is read with `source()` rather than installed, because
+ANCOMBC < 2.16 cannot be installed next to CVXR >= 1.9 (it imports
+`CVXR::solve`, used only by the trend test, which this pipeline does not
+run; do not enable it with 2.9.1). The packages ANCOMBC imports (`Imports`
+in its `DESCRIPTION`: `DescTools`, `lme4`, `nloptr`, `quadprog`, ...) must
+be installed in R. Between 2.9.1 and 2.16.0, the ANCOM-BC2 estimates and
+q-values are the same on the Alterfi data, but the pseudo-count
+sensitivity analysis changed upstream (`conservative = TRUE` by default),
+so `passed_ss` differs for some taxa. Up to tag `Alterfi_2026_11_16`, a
+patched copy of ANCOMBC 2.9.1 was shipped in `bin/tools/` (same results as
+2.9.1 read by the current script).
+
+### Provenance and rerunning differential abundance
+
+Each run appends the pipeline commit, QIIME2 environment and ANCOMBC
+version to `Data/<env>/<target>/PROVENANCE.txt`. Each differential
+abundance results folder (`.../<prevalence filter>/`, e.g. `100,0.5/`)
+also gets its own `PROVENANCE.txt` when `run_ancombc.R` finishes: pipeline
+commit (and uncommitted changes), last commit of `run_ancombc.R`, versions
+of R, ANCOMBC, DESeq2, lefser, indicspecies, permute, microbiome, phyloseq
+and qiime2R, seed and arguments.
+
+The pipeline does not rerun a step whose results exist. When it skips a
+differential abundance folder that is already done, it compares that
+folder's `PROVENANCE.txt` with the current configuration and writes a
+`WARNING` in the log when they differ (e.g. another ANCOMBC version, or
+`run_ancombc.R` changed since). To rerun it, move the folder away (e.g.
+`mv 100,0.5 100,0.5_old`) and relaunch; nothing is overwritten
+automatically. Folders produced before 2026-12 have no `PROVENANCE.txt`
+(the log says so).
 
 All machine-specific paths (conda environment name, R library path,
 database location) are set once in `config.sh`.
@@ -50,14 +76,19 @@ database location) are set once in `config.sh`.
 ## Repository structure
 
 ```
-config.sh              Central configuration (paths, QIIME2 environment)
-launch.pl               Orchestrator: reads input.txt, runs qiime2.sh per target
-launch_multipleqsub.pl  Submits one launch.pl job per target on an SGE cluster
+config.sh               Central configuration (paths, QIIME2 environment, ANCOMBC version)
+launch.pl               Orchestrator: reads input.tsv, runs qiime2.sh per target
+launch_multiqsub.pl     Submits one launch.pl job per target on an SGE cluster
 qiime2.sh               Main per-target pipeline (import through diversity/DA)
-bin/R/                  R helper scripts (rarefaction depth, diversity, plots)
+bin/R/                  R helper scripts (rarefaction depth, diversity, DA, plots)
 bin/perl/               Perl helper scripts (sample filtering, result merging)
+bin/get_ancombc.sh      Downloads an ANCOMBC version into external/
+bin/ancombc_versions.tsv  ANCOMBC versions known to the pipeline (URLs, tested)
 db/                     Reference database formatting and classifier building
-db/formatters/          One script per reference database (SILVA, PR2)
+db/formatters/          One script per reference database (SILVA, PR2,
+                        Greengenes2, anaerobic fungi LSU)
+external/               Downloaded third-party code (git-ignored)
+LICENSE                 GNU GPL v3
 ```
 
 ## Usage
@@ -66,17 +97,17 @@ db/formatters/          One script per reference database (SILVA, PR2)
 
 1. Edit `config.sh` to match your environment (QIIME2 conda environment
    name, R library path).
-2. Prepare `input.txt` (tab-separated, one row per analysis) and, for each
+2. Prepare `input.tsv` (tab-separated, one row per analysis) and, for each
    target, a `Data/<target>/` folder containing `input/` (raw fastq.gz) and
    `mapping.tsv` (sample metadata, QIIME2-compatible types).
 3. Run:
    ```bash
-   perl launch.pl input.txt
+   perl launch.pl input.tsv
    ```
    or, to submit one job per row on a cluster:
    ```bash
    source config.sh && activate_qiime2
-   perl launch_multipleqsub.pl input.txt
+   perl launch_multiqsub.pl input.tsv
    ```
 
 Targets are created under `Data/<qiime2_conda_env>/<target>/`. Each run
@@ -139,8 +170,8 @@ stays limited to the columns QIIME2 needs.
    `db/formatters/` (see `db/formatters/README.md`).
 2. Prepare `db/input.tsv` (one row per primer set) and run:
    ```bash
+   source config.sh && activate_qiime2    # from the repository root
    cd db
-   source config.sh && activate_qiime2
    perl launch_db.pl input.tsv
    ```
 
@@ -151,10 +182,14 @@ Classifiers are stored under
 
 - The pipeline is resumable: each step is skipped if its output already
   exists. If you change an input parameter or file (e.g. a filter
-  definition, `mapping.tsv`), delete the corresponding output file(s)
-  before rerunning so they are regenerated.
-- Random seeds are fixed (`set.seed(42)`) in R scripts using permutation-
-  based tests (PERMANOVA, IndicSpecies) for reproducibility.
+  definition, `mapping.tsv`) or a tool version, move the corresponding
+  output file(s) or folder away (or delete them) before rerunning so they
+  are regenerated (see "Provenance and rerunning differential abundance"
+  above).
+- Random seeds are fixed (`set.seed(42)`) in R scripts using random
+  numbers, for reproducibility: PERMANOVA, IndicSpecies (seed reset right
+  before each `multipatt()` call) and LEfSe (right before each `lefser()`
+  call, which jitters tied values).
 
 ## License
 

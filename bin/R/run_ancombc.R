@@ -1,9 +1,9 @@
 # run_ancombc.R
 # Runs differential abundance analysis at each taxonomic level using
-# ANCOM-BC2, DESeq2, LEfSe and IndicSpecies. ANCOMBC: by default the
-# official ANCOMBC 2.9.1 source (tested with this pipeline) is read from
-# ANCOMBC_SRC_DIR (config.sh; download once, see README). Its version is
-# printed in the log.
+# ANCOM-BC2, DESeq2, LEfSe and IndicSpecies. ANCOMBC: version
+# ANCOMBC_VERSION (config.sh), source read from ANCOMBC_SRC_DIR (downloaded
+# once by bin/get_ancombc.sh, see README). Writes PROVENANCE.txt (tool
+# versions, commit) in the results folder when the run finishes.
 #
 # Author: Jeremy Tournayre
 #
@@ -55,10 +55,14 @@
 # (ANCOMBC 2.9.1 with one change in R/data_sanity_check.R: aggregated taxa
 # named with their full path) is no longer in the repository. That
 # renaming is now done here on the ancombc2() output (see
-# rename_ancombc_taxa()). The official, unpatched ANCOMBC 2.9.1 source
-# (GitHub commit 9c64f9f) is downloaded once and read from ANCOMBC_SRC_DIR
-# (config.sh); with ANCOMBC_SRC_DIR empty, the installed package is loaded
-# instead, with a warning when its version is not the tested one.
+# rename_ancombc_taxa()). The official, unpatched ANCOMBC source is
+# downloaded once (bin/get_ancombc.sh) and read from ANCOMBC_SRC_DIR.
+#
+# Change 2026-12: the ANCOMBC version is chosen in config.sh
+# (ANCOMBC_VERSION, default 2.16.0; 2.9.1 for the Alterfi article), among
+# the versions listed in bin/ancombc_versions.tsv. The installed-package
+# mode (ANCOMBC_SRC_DIR="") is removed. PROVENANCE.txt is written in the
+# results folder (see da_provenance.R).
 
 rm(list = ls())
 options(warn = -1)
@@ -75,41 +79,36 @@ if (nzchar(user_lib)) .libPaths(user_lib)
 
 library(cowplot)
 
-# ANCOMBC. Default: the official ANCOMBC 2.9.1 source (GitHub commit
-# 9c64f9f, the version tested with this pipeline) read from
-# ANCOMBC_SRC_DIR (config.sh). It is sourced rather than installed:
-# ANCOMBC < 2.16 cannot be installed next to CVXR >= 1.9 (it imports
-# CVXR::solve, used only by the trend test, not run here: do not set
-# trend = TRUE with this sourced 2.9.1 and CVXR >= 1.9, its CVXR::solve
-# call fails inside try() and the trend estimates silently become 0). With
-# ANCOMBC_SRC_DIR="" (explicit), the installed package is loaded instead:
-# another version may change default options and results, hence the
-# warning. ANCOMBC_SRC_DIR unset (config.sh not sourced, or an old
-# config.sh) is an error, so that the version never changes silently.
-ancombc_tested <- "2.9.1"
-ancombc_url    <- "https://github.com/FrederickHuangLin/ANCOMBC/archive/9c64f9f8807e52fc6482e7e91906417a0b18a7d7.tar.gz"
-ancombc_src    <- Sys.getenv("ANCOMBC_SRC_DIR", unset = NA)
-if (is.na(ancombc_src))
-    stop("ANCOMBC_SRC_DIR is not set: source config.sh first (set it to \"\" ",
-         "to use the installed ANCOMBC package instead).")
-if (nzchar(ancombc_src)) {
-    if (!file.exists(file.path(ancombc_src, "DESCRIPTION")))
-        stop("ANCOMBC source not found in ANCOMBC_SRC_DIR (", ancombc_src, "). ",
-             "Download it once (see README): mkdir -p \"", dirname(ancombc_src), "\" && cd \"",
-             dirname(ancombc_src), "\" && curl -L ", ancombc_url, " | tar xz")
-    ancombc_version <- unname(read.dcf(file.path(ancombc_src, "DESCRIPTION"), "Version")[1, 1])
-    for (f in list.files(file.path(ancombc_src, "R"), pattern = "[.]R$", full.names = TRUE)) source(f)
-    if (!exists("ancombc2", mode = "function"))
-        stop("ancombc2() not found after reading ", ancombc_src, "/R: incomplete ANCOMBC source folder?")
-    cat("ANCOMBC ", ancombc_version, " (source: ", ancombc_src, ")\n", sep = "")
-} else {
-    library(ANCOMBC)
-    ancombc_version <- as.character(packageVersion("ANCOMBC"))
-    cat("ANCOMBC ", ancombc_version, " (installed package: ", dirname(find.package("ANCOMBC")), ")\n", sep = "")
-}
-if (ancombc_version != ancombc_tested)
+# ANCOMBC: version ANCOMBC_VERSION (config.sh), official source downloaded
+# once into ANCOMBC_SRC_DIR by bin/get_ancombc.sh. It is read with source()
+# rather than installed: ANCOMBC < 2.16 cannot be installed next to
+# CVXR >= 1.9 (it imports CVXR::solve, used only by the trend test, not run
+# here: do not set trend = TRUE with 2.9.1 and CVXR >= 1.9, its CVXR::solve
+# call fails inside try() and the trend estimates silently become 0).
+# Missing settings (config.sh not sourced) are an error, so that the
+# version never changes silently.
+pipeline_dir    <- Sys.getenv("PIPELINE_DIR")
+ancombc_version <- Sys.getenv("ANCOMBC_VERSION")
+ancombc_src     <- Sys.getenv("ANCOMBC_SRC_DIR")
+if (!nzchar(pipeline_dir) || !nzchar(ancombc_version) || !nzchar(ancombc_src))
+    stop("PIPELINE_DIR, ANCOMBC_VERSION or ANCOMBC_SRC_DIR is not set: source config.sh first.")
+if (!file.exists(file.path(ancombc_src, "DESCRIPTION")))
+    stop("ANCOMBC ", ancombc_version, " not found in ", ancombc_src, ". Download it once with: bash ",
+         file.path(pipeline_dir, "bin", "get_ancombc.sh"), " ", ancombc_version)
+ancombc_found <- unname(read.dcf(file.path(ancombc_src, "DESCRIPTION"), "Version")[1, 1])
+if (ancombc_found != ancombc_version)
+    stop(ancombc_src, " contains ANCOMBC ", ancombc_found, ", not ", ancombc_version, " (ANCOMBC_VERSION).")
+for (f in list.files(file.path(ancombc_src, "R"), pattern = "[.]R$", full.names = TRUE)) source(f)
+if (!exists("ancombc2", mode = "function"))
+    stop("ancombc2() not found after reading ", ancombc_src, "/R: incomplete ANCOMBC source folder?")
+cat("ANCOMBC ", ancombc_version, " (source: ", ancombc_src, ")\n", sep = "")
+ancombc_known <- read.delim(file.path(pipeline_dir, "bin", "ancombc_versions.tsv"),
+                            comment.char = "#", colClasses = "character")
+if (!ancombc_version %in% ancombc_known$version[ancombc_known$tested == "yes"])
     cat("WARNING: ANCOMBC ", ancombc_version, " has not been tested with this pipeline (tested: ",
-        ancombc_tested, "); default options and results may differ.\n", sep = "")
+        paste(ancombc_known$version[ancombc_known$tested == "yes"], collapse = ", "),
+        "); default options and results may differ.\n", sep = "")
+source(file.path(pipeline_dir, "bin", "R", "da_provenance.R"))   # PROVENANCE.txt (end of script)
 
 library(lefser)
 library(Cairo)
@@ -878,6 +877,9 @@ if (exists("IndicSpecies_results_global")) {
 } else {
     write.table(c("Error."), paste0(dir_out, "/IndicSpecies.tsv"), sep = "\t", row.names = FALSE)
 }
+
+writeLines(da_prov_lines(pipeline_dir, ancombc_version, ancombc_src, args),
+           paste0(dir_out, "/PROVENANCE.txt"))
 
 if (args[4] == "yes")
     write.table("done", paste0(dir_out, "/done_ANCOM-BC_boxplot_2"), sep = "\t", row.names = FALSE)

@@ -1,0 +1,13 @@
+# ANCOMBC versions known to the pipeline: source archive(s) used by
+# bin/get_ancombc.sh (URLs tried in order, separated by spaces), and whether
+# the version was tested with run_ancombc.R (otherwise the log warns).
+# The version used is ANCOMBC_VERSION in config.sh.
+# - 2.9.1: GitHub commit 9c64f9f, the version of the Alterfi article
+#   (results up to tag Alterfi_2026_11_16 used a patched copy of it, same results).
+# - 2.16.0: Bioconductor 3.24 release (moved to Archive/ when replaced).
+#   Same estimates and q-values as 2.9.1 on the Alterfi data; the
+#   sensitivity analysis (passed_ss) changed upstream (conservative = TRUE
+#   by default), so passed_ss differs for some taxa.
+version	tested	urls
+2.9.1	yes	https://github.com/FrederickHuangLin/ANCOMBC/archive/9c64f9f8807e52fc6482e7e91906417a0b18a7d7.tar.gz
+2.16.0	yes	https://bioconductor.org/packages/3.24/bioc/src/contrib/ANCOMBC_2.16.0.tar.gz https://bioconductor.org/packages/3.24/bioc/src/contrib/Archive/ANCOMBC/ANCOMBC_2.16.0.tar.gz
