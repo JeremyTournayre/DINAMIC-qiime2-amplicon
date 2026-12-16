@@ -13,13 +13,12 @@
 #   args[4] - QIIME2 artifact UUID (biom subfolder name)
 #   args[5] - optional blocking factor: mapping.tsv column (e.g. Animal) or
 #             "none" (default). Used only for the *_block_* / alpha_lm
-#             outputs below; the historical one-factor outputs
+#             outputs below, not for the one-factor outputs
 #             (permanova_results_*, pairwise_results_*, kruskal_results_*,
-#             ...) are unchanged because summary_results.pl parses them by
-#             column position.
+#             ...), which summary_results.pl parses by column position.
 #
-# Outputs added 2026-11 (reviewer requests: donor effect, compositionality):
-#   - Aitchison distance (CLR + Euclidean, pseudocount 1) added to the
+# Outputs:
+#   - Aitchison distance (CLR + Euclidean, pseudocount 1) in the
 #     one-factor PERMANOVA lists, non_normalized table only (Aitchison is
 #     scale invariant, so TSS would give the same result, and rarefying
 #     before CLR only adds zeros).
@@ -41,7 +40,7 @@ options(warn = -1)
 
 # Fixed seed for reproducibility of permutation-based tests below
 # (adonis2, pairwise.adonis use random permutations; rarefy_even_depth
-# already had its own explicit rngseed).
+# has its own explicit rngseed).
 set.seed(42)
 
 library(phyloseq)

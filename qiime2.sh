@@ -103,9 +103,7 @@ echo "rarefaction        $RAREFACTION"
 echo "only_all_group     $ONLY_ALL_GROUP"
 echo "p-min-fold-parent  $P_MIN_FOLD_PARENT"
 # vsearch uchime-denovo thresholds: optional input.tsv columns vsearch_minh /
-# vsearch_mindiv. Empty -> QIIME2 defaults (0.28 / 0.8). Runs before
-# 2026-11-13 had 0.05 / 0.2 hard-coded (taken from Young et al. 2022, a fungal
-# D2 LSU study); set those values to reproduce older results.
+# vsearch_mindiv. Empty -> QIIME2 defaults (0.28 / 0.8).
 VSEARCH_MINH="${VSEARCH_MINH:-0.28}"
 VSEARCH_MINDIV="${VSEARCH_MINDIV:-0.8}"
 echo "vsearch            $VSEARCH"

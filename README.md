@@ -14,6 +14,8 @@ sequencing data (QIIME2, DADA2, ANCOM-BC2, DESeq2, LEfSe, IndicSpecies).
   `dplyr`, `tidyr`, `purrr`, `stringr`, `doSNOW`, `doRNG`, `cluster`,
   `fossil`, `openxlsx`, plus the packages ANCOMBC imports (see below)
 - ANCOMBC source, downloaded once (see below)
+- FastQC and MultiQC, in conda environments named `fastqc-0.12.1` and
+  `multiqc-1.27.1`
 - Perl with `Text::CSV`
 - `dos2unix`, `unzip`, `curl`
 
@@ -40,16 +42,12 @@ ANCOMBC_VERSION=2.9.1 perl launch.pl input.tsv
 ```
 
 The source is read with `source()` rather than installed, because
-ANCOMBC < 2.16 cannot be installed next to CVXR >= 1.9 (it imports
-`CVXR::solve`, used only by the trend test, which this pipeline does not
-run; do not enable it with 2.9.1). The packages ANCOMBC imports (`Imports`
-in its `DESCRIPTION`: `DescTools`, `lme4`, `nloptr`, `quadprog`, ...) must
-be installed in R. Between 2.9.1 and 2.16.0, the ANCOM-BC2 estimates and
-q-values are the same on the Alterfi data, but the pseudo-count
-sensitivity analysis changed upstream (`conservative = TRUE` by default),
-so `passed_ss` differs for some taxa. Up to tag `Alterfi_2026_11_16`, a
-patched copy of ANCOMBC 2.9.1 was shipped in `bin/tools/` (same results as
-2.9.1 read by the current script).
+ANCOMBC < 2.16 cannot be installed next to CVXR >= 1.9. The packages
+ANCOMBC imports (`Imports` in its `DESCRIPTION`: `DescTools`, `lme4`,
+`nloptr`, `quadprog`, ...) must be installed in R. Versions 2.9.1 and 2.16.0
+give the same ANCOM-BC2 estimates and q-values on the Alterfi data, but
+their default pseudo-count sensitivity analysis differs, so `passed_ss`
+differs for some taxa.
 
 ### Provenance and rerunning differential abundance
 
@@ -67,11 +65,11 @@ folder's `PROVENANCE.txt` with the current configuration and writes a
 `WARNING` in the log when they differ (e.g. another ANCOMBC version, or
 `run_ancombc.R` changed since). To rerun it, move the folder away (e.g.
 `mv 100,0.5 100,0.5_old`) and relaunch; nothing is overwritten
-automatically. Folders produced before 2026-12 have no `PROVENANCE.txt`
-(the log says so).
+automatically.
 
-All machine-specific paths (conda environment name, R library path,
-database location) are set once in `config.sh`.
+All machine-specific paths (conda profile and environment name, R library
+path, optional `LIBSTDCXX_LIB`, database location) are set once in
+`config.sh`.
 
 ## Repository structure
 
@@ -88,6 +86,8 @@ db/                     Reference database formatting and classifier building
 db/formatters/          One script per reference database (SILVA, PR2,
                         Greengenes2, anaerobic fungi LSU)
 external/               Downloaded third-party code (git-ignored)
+input_alterfi.tsv       Analyses of the Alterfi article
+CITATION.cff            How to cite this repository
 LICENSE                 GNU GPL v3
 ```
 
@@ -95,20 +95,28 @@ LICENSE                 GNU GPL v3
 
 ### Running the main pipeline
 
-1. Edit `config.sh` to match your environment (QIIME2 conda environment
-   name, R library path).
+1. Edit `config.sh` to match your environment (conda profile, QIIME2 conda
+   environment name, R library path, `LIBSTDCXX_LIB`).
 2. Prepare `input.tsv` (tab-separated, one row per analysis) and, for each
-   target, a `Data/<target>/` folder containing `input/` (raw fastq.gz) and
-   `mapping.tsv` (sample metadata, QIIME2-compatible types).
-3. Run:
+   target, a `Data/<qiime2_conda_env>/<target>/` folder containing:
+   - `input/`: raw fastq.gz files;
+   - `mapping.tsv`: sample metadata, QIIME2-compatible types;
+   - `Filter/Features/<name>`: taxa to keep, for the `<name>` given in the
+     `filtFeatures_val` column (e.g. a file `Bacteria_Silva` containing
+     `d__Bacteria`).
+3. Run, when each target has a single row:
    ```bash
    perl launch.pl input.tsv
    ```
-   or, to submit one job per row on a cluster:
+   When a target has several rows (several analyses), `launch.pl` must be
+   called with one row at a time. `launch_multiqsub.pl` does this on an SGE
+   cluster, with one job per row:
    ```bash
    source config.sh && activate_qiime2
    perl launch_multiqsub.pl input.tsv
    ```
+   The rows of a target share the first steps (import, denoising, taxonomy):
+   run one row per target first, then the others.
 
 Targets are created under `Data/<qiime2_conda_env>/<target>/`. Each run
 writes a `PROVENANCE.txt` file recording the exact pipeline git commit used,
@@ -119,9 +127,7 @@ for traceability.
 When `vsearch` is set to `vsearch`, `qiime vsearch uchime-denovo` runs after
 DADA2. Its thresholds are read from the optional `input.tsv` columns
 `vsearch_minh` and `vsearch_mindiv`; when absent or empty, the QIIME2 defaults
-are used (0.28 / 0.8). Runs before 2026-11-13 used 0.05 / 0.2 hard-coded
-(values from a fungal LSU study, too strict for bacterial 16S: 20-45 % of
-DADA2 reads removed); set these values to reproduce older results.
+are used (0.28 / 0.8).
 
 ### Blocking factor and statistics (optional `block` column)
 
@@ -142,7 +148,7 @@ With a block:
   `~ <block> + <group>`, IndicSpecies permutations within blocks. LEfSe has
   no block.
 
-Always (since 2026-11):
+With or without a block:
 
 - Aitchison distance (CLR, pseudocount 1, non-rarefied table) in QIIME2
   (`aitchison_distance_matrix.qza/.qzv`, PCoA) and vegan; dispersion tests
@@ -159,7 +165,7 @@ Always (since 2026-11):
 Some numeric metadata columns (e.g. physico-chemical measurements) are
 sparse enough (many missing values) to make QIIME2's own metadata-driven
 commands fail. These columns are kept in a separate file,
-`Data/<target>/mapping_extra.tsv` (same format as `mapping.tsv`, indexed by
+`Data/<qiime2_conda_env>/<target>/mapping_extra.tsv` (same format as `mapping.tsv`, indexed by
 the same sample IDs), which is only read by `add_metadata_on_diversity_plot.R`
 to project numeric variables onto ordination plots. `mapping.tsv` itself
 stays limited to the columns QIIME2 needs.
@@ -178,6 +184,36 @@ stays limited to the columns QIIME2 needs.
 Classifiers are stored under
 `db/Data/<Database>/<qiime2_conda_env>/<Primer>/classifier.qza`.
 
+## Alterfi article
+
+`input_alterfi.tsv` lists the analyses of the Alterfi article (two targets:
+`Alterfi_BactFerm`, 16S, and `Alterfi_EukFerment`, 18S).
+
+- Raw sequences: <https://doi.org/10.57745/QOXZE0> (`BactFermMan*.tar` for
+  `Alterfi_BactFerm`, `EukFermentMan*.tar` for `Alterfi_EukFerment`).
+- `mapping.tsv` columns used: `Fermentation_run`, `Animal`,
+  `ConservationTime`, `FermentationTime`, `ConservationTime_FermentationTime`,
+  `Protectant`, `TemperatureConservation`.
+- `Filter/Features/`: `Bacteria_Silva` (`d__Bacteria`), `Archaea_Silva`
+  (`d__Archaea`), `Eukaryota_Silva` (`d__Eukaryota`).
+- Classifiers: SILVA 138.2, `db/formatters/format_silva_138.2.sh`, then
+  `db/input_alterfi.tsv` (see "Building a reference database classifier").
+- Versions: QIIME2 2026.7, R 4.5.1, ANCOMBC 2.9.1, DESeq2 1.48.2, lefser
+  1.18.0, indicspecies 1.8.0.
+
+```bash
+bash bin/get_ancombc.sh 2.9.1
+source config.sh && activate_qiime2
+export ANCOMBC_VERSION=2.9.1
+
+# First row of each target: shared steps
+awk -F'\t' '!seen[$1]++' input_alterfi.tsv > input_alterfi_first.tsv
+perl launch_multiqsub.pl input_alterfi_first.tsv
+
+# When these jobs are finished: all analyses
+perl launch_multiqsub.pl input_alterfi.tsv
+```
+
 ## Notes
 
 - The pipeline is resumable: each step is skipped if its output already
@@ -190,6 +226,12 @@ Classifiers are stored under
   numbers, for reproducibility: PERMANOVA, IndicSpecies (seed reset right
   before each `multipatt()` call) and LEfSe (right before each `lefser()`
   call, which jitters tied values).
+
+## Contributors
+
+- Jeremy Tournayre: author of the pipeline.
+- Paul Dou: original author of `bin/R/goodcoverage_report.R` (Good's coverage
+  report), adapted by Jeremy Tournayre.
 
 ## License
 

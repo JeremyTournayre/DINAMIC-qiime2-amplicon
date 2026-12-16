@@ -2,8 +2,7 @@
 # bin/get_ancombc.sh (URLs tried in order, separated by spaces), and whether
 # the version was tested with run_ancombc.R (otherwise the log warns).
 # The version used is ANCOMBC_VERSION in config.sh.
-# - 2.9.1: GitHub commit 9c64f9f, the version of the Alterfi article
-#   (results up to tag Alterfi_2026_11_16 used a patched copy of it, same results).
+# - 2.9.1: GitHub commit 9c64f9f, the version of the Alterfi article.
 # - 2.16.0: Bioconductor 3.24 release (moved to Archive/ when replaced).
 #   Same estimates and q-values as 2.9.1 on the Alterfi data; the
 #   sensitivity analysis (passed_ss) changed upstream (conservative = TRUE

@@ -18,7 +18,7 @@ hint <- paste0("Results kept, not rerun. To rerun them with the current configur
                "move the folder away (e.g. mv \"", dir, "\" \"", dir, "_old\") and relaunch.")
 f <- file.path(dir, "PROVENANCE.txt")
 if (!file.exists(f)) {
-    cat("WARNING: no PROVENANCE.txt in ", dir, " (results produced before 2026-12): ",
+    cat("WARNING: no PROVENANCE.txt in ", dir, ": ",
         "tool versions unknown. ", hint, "\n", sep = "")
     quit(status = 0)
 }

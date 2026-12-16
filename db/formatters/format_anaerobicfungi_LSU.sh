@@ -13,15 +13,15 @@
 #   source ../../config.sh && activate_qiime2
 #   bash ../formatters/format_anaerobicfungi_LSU.sh
 #
-# Expected input files in anaerobicfungi_LSU/:
+# Expected input files in anaerobicfungi_LSU_v2/:
 #   AGF_LSU_database_v2.fasta - reference sequences (DNA)
 #   AGF_LSU_tax_v2.txt        - taxonomy (headerless TSV)
 #
 # Output: ref-otus.qza and ref-taxonomy.qza under a QIIME2-version-specific
 # subdirectory, so re-running this formatter under a different QIIME2
 # environment does not overwrite a previous version's artifacts:
-#   anaerobicfungi_LSU/<QIIME2_ENV>/ref-otus.qza
-#   anaerobicfungi_LSU/<QIIME2_ENV>/ref-taxonomy.qza
+#   anaerobicfungi_LSU_v2/<QIIME2_ENV>/ref-otus.qza
+#   anaerobicfungi_LSU_v2/<QIIME2_ENV>/ref-taxonomy.qza
 {
 
 # CONDA_ENV_QIIME2 must already be set (config.sh sourced + activate_qiime2

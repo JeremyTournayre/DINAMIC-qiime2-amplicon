@@ -17,60 +17,36 @@
 #             "none" (default). Added as a fixed-effect covariate when it is
 #             usable for the comparison (see the use_block check below).
 #
-# Changes 2026-11 (reviewer requests: donor effect, compositionality):
-#   - ANCOM-BC2: the manual pseudocount (count 1 given to taxa absent from a
-#     whole group) is removed; struc_zero = TRUE detects those taxa instead.
-#     ANCOM-BC2 then excludes them from res / res_global / res_pair; they are
-#     written to ANCOM-BC_structural_zeros.tsv with prevalence and mean
+# Method:
+#   - Unclassified ranks: ASVs not assigned at a rank are named
+#     "<lowest known rank>_unclassified" and tested as their own taxon at
+#     that rank. Summary per rank in unclassified_per_rank.tsv.
+#   - ANCOM-BC2: struc_zero = TRUE detects the taxa absent from a whole
+#     group. ANCOM-BC2 excludes them from res / res_global / res_pair; they
+#     are written to ANCOM-BC_structural_zeros.tsv with prevalence and mean
 #     relative abundance per group. neg_lb stays at its default (FALSE)
 #     unless every group has > 30 samples (ANCOMBC documentation advice).
 #   - Block: fix_formula = "<block> + <group>" for ANCOM-BC2, design
 #     ~ <block> + <group> for DESeq2, IndicSpecies permutations restricted
 #     within blocks (free permutations when blocks allow < 100 distinct
-#     permutations; scheme in the "permutations" column). The block
-#     coefficients are removed from the ANCOM-BC2
-#     output so the downstream tables keep the same columns (group effect
-#     only). LEfSe has no blocking (its subclass option is not a block).
-#   - IndicSpecies and LEfSe now use relative abundances (proportion of the
+#     permutations; scheme in the "permutations" column). The ANCOM-BC2
+#     output keeps the group effect only (block coefficients removed).
+#     LEfSe has no blocking (its subclass option is not a block).
+#   - IndicSpecies and LEfSe use relative abundances (proportion of the
 #     sample's total reads at that taxonomic level, before the prevalence
-#     filter; x 1e6 for LEfSe as in the original LEfSe) instead of raw
-#     counts. IndicSpecies gets a BH-adjusted p-value (p.value.BH, per
-#     taxonomic level).
-#   - DESeq2 pairwise contrasts are now log2(group2 / group1), the same
-#     direction as ANCOM-BC2 (later level vs earlier level); before they
-#     were log2(group1 / group2). The global DESeq2 result (used when there
-#     are only 2 groups) is unchanged: log2(second level / first level).
-#
-# Change 2026-12: ASVs not assigned at a rank are named
-# "<lowest known rank>_unclassified" and tested as their own taxon at that
-# rank (before, they were left out of the tests at that rank). Summary per
-# rank in unclassified_per_rank.tsv.
-#
-# Change 2026-12: set.seed(42) right before each multipatt() call, so
-# IndicSpecies p-values are reproducible whatever ran before in the script
-# (before, the seed was only set once at the top). Same for each lefser()
-# call (lefser jitters tied values with rnorm before its LDA).
-#
-# Change 2026-12: the patched local copy bin/tools/ANCOMBC-2025_02_20
-# (ANCOMBC 2.9.1 with one change in R/data_sanity_check.R: aggregated taxa
-# named with their full path) is no longer in the repository. That
-# renaming is now done here on the ancombc2() output (see
-# rename_ancombc_taxa()). The official, unpatched ANCOMBC source is
-# downloaded once (bin/get_ancombc.sh) and read from ANCOMBC_SRC_DIR.
-#
-# Change 2026-12: the ANCOMBC version is chosen in config.sh
-# (ANCOMBC_VERSION, default 2.16.0; 2.9.1 for the Alterfi article), among
-# the versions listed in bin/ancombc_versions.tsv. The installed-package
-# mode (ANCOMBC_SRC_DIR="") is removed. PROVENANCE.txt is written in the
-# results folder (see da_provenance.R).
+#     filter; x 1e6 for LEfSe as in the original LEfSe). IndicSpecies has a
+#     BH-adjusted p-value (p.value.BH, per taxonomic level).
+#   - DESeq2 pairwise contrasts are log2(group2 / group1), the same
+#     direction as ANCOM-BC2 (later level vs earlier level). The global
+#     DESeq2 result (used when there are only 2 groups) is
+#     log2(second level / first level).
 
 rm(list = ls())
 options(warn = -1)
 
-# Fixed seed. multipatt (IndicSpecies) p-values come from random
-# permutations: the seed is also reset to 42 right before each multipatt()
-# call, so its p-values no longer depend on what drew random numbers
-# earlier in the script (change 2026-12).
+# Fixed seed, also reset right before each multipatt() call (random
+# permutations) and each lefser() call (jitters tied values), so that their
+# results do not depend on the random numbers drawn earlier in the script.
 set.seed(42)
 
 # Load R library path from environment (set in config.sh).
@@ -125,10 +101,8 @@ suppressMessages(library(microbiome))
 
 args <- commandArgs(trailingOnly = TRUE)
 
-# No R cluster is created here: this script itself does not use foreach,
-# and ancombc2() manages its own workers (it needs foreach/doRNG attached). A makeCluster(1) used to sit here,
-# after set.seed(42): every job then drew the same "random" port, and two
-# jobs starting on the same node failed with "port ... cannot be opened".
+# No R cluster is created here: this script does not use foreach, and
+# ancombc2() manages its own workers (it needs foreach/doRNG attached).
 
 physeq <- qza_to_phyloseq(
     features  = paste(args[1], "/../table.qza",       sep = ""),
@@ -244,14 +218,11 @@ if (nrow(tax_table(physeq)) < 50) {
     write.table("warning_size_taxo", outfile, sep = "\t", row.names = FALSE)
 }
 
-# Unclassified ranks (2026-12). An ASV not assigned at a rank (NA) is named
-# after its lowest assigned rank + "_unclassified" (e.g. Genus
+# Unclassified ranks. An ASV not assigned at a rank (NA) is named after its
+# lowest assigned rank + "_unclassified" (e.g. Genus
 # "Trichostomatia_unclassified"), so it is tested as its own taxon at that
-# rank. Before, microbiome::aggregate_taxa() pooled all such ASVs into one
-# "Unknown" taxon whose name matched none of its ASVs at the filtering step
-# below, so they were left out of the tests at that rank (tested only at the
-# higher rank). The "_unclassified" suffix keeps them apart from real taxa
-# with the same name (SILVA has a genus "Trichostomatia").
+# rank. The "_unclassified" suffix keeps it apart from a real taxon with the
+# same name (SILVA has a genus "Trichostomatia").
 tax_mat <- as(tax_table(physeq), "matrix")
 tax_ranks <- intersect(taxa, colnames(tax_mat))
 last_known <- rep(NA_character_, nrow(tax_mat))
@@ -344,8 +315,7 @@ for (i in 2:length(taxa)) {
                                      function(x) paste(na.omit(x), collapse = "|"))
 
     asv_to_keep        <- rownames(tax_table_df[tax_table_df$taxon_full %in% taxa_to_keep, , drop = FALSE])
-    # Every retained taxon must map back to its ASVs (none since the
-    # unclassified ranks are named above); report any that does not.
+    # Every retained taxon must map back to its ASVs; report any that does not.
     missing_taxa <- setdiff(taxa_to_keep, tax_table_df$taxon_full)
     if (length(missing_taxa) > 0)
         cat("[", taxa[i], "] WARNING: retained taxa with no matching ASV (left out): ",
@@ -404,9 +374,9 @@ for (i in 2:length(taxa)) {
         # wrapped: DESeqDataSetFromMatrix() itself fails (not just DESeq())
         # when, after filtering, only one group value remains for this
         # taxonomic level (e.g. "TemperatureConservation" reduced to a
-        # single value among the samples retained) — a real, expected
-        # per-level data limitation, not a bug, and should be skipped like
-        # any other per-level DESeq2 failure rather than halting the script.
+        # single value among the samples retained) — an
+        # expected per-level data limitation, skipped like any other
+        # per-level DESeq2 failure rather than halting the script.
         dds <- tryCatch({
 
             dds_tmp <- DESeqDataSetFromMatrix(
@@ -579,9 +549,8 @@ for (i in 2:length(taxa)) {
         }
     }
 
-    # ANCOM-BC2. Taxa absent from a whole group are no longer given a
-    # pseudocount: struc_zero = TRUE flags them as structural zeros (see
-    # header). neg_lb: ANCOMBC default (FALSE) unless every group has > 30
+    # ANCOM-BC2. struc_zero = TRUE flags the taxa absent from a whole group
+    # as structural zeros (see header). neg_lb: ANCOMBC default (FALSE) unless every group has > 30
     # samples, as recommended in the ANCOMBC documentation.
     physeq_filtered <- aggregate_taxa(physeq_asv_filtered, taxa[i])
 

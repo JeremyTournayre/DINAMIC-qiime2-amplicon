@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "DINAMIC QIIME2 amplicon pipeline"
+abstract: "Scripts used to process 16S/18S amplicon sequencing data (QIIME2, DADA2, ANCOM-BC2, DESeq2, LEfSe, IndicSpecies)."
+authors:
+  - family-names: Tournayre
+    given-names: Jeremy
+    affiliation: INRAE
+license: GPL-3.0-or-later
+repository-code: "https://github.com/JeremyTournayre/DINAMIC-qiime2-amplicon"

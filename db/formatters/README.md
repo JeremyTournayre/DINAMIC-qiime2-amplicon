@@ -20,8 +20,8 @@ genuinely different sets of files that must not overwrite one another.
 `ref-taxonomy.qza` from the subdirectory matching the currently active
 `CONDA_ENV_QIIME2`.
 
-This is different from analysis projects under `Data/` at the repository
-root, which do not use a QIIME2-version subdirectory by default.
+Analysis projects follow the same rule: `Data/<QIIME2_ENV>/<target>/` at the
+repository root.
 
 ## How to run a formatter
 
