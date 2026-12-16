@@ -191,7 +191,7 @@ analyze_diversity <- function(ps_object, label) {
         }
     }
 
-    # One-factor PERMANOVA (historical output, by = NULL -> "Model" row,
+    # One-factor PERMANOVA (by = NULL -> "Model" row,
     # parsed by summary_results.pl).
     permanova_results <- lapply(dists, function(d) adonis2(d ~ groups, permutations = n_perm))
 

@@ -1,4 +1,4 @@
-# Holoruminant QIIME2 amplicon pipeline — supplementary scripts
+# DINAMIC QIIME2 amplicon pipeline
 
 Author: Jeremy Tournayre
 
@@ -76,7 +76,7 @@ path, optional `LIBSTDCXX_LIB`, database location) are set once in
 ```
 config.sh               Central configuration (paths, QIIME2 environment, ANCOMBC version)
 launch.pl               Orchestrator: reads input.tsv, runs qiime2.sh per target
-launch_multiqsub.pl     Submits one launch.pl job per target on an SGE cluster
+launch_multiqsub.pl     Submits one launch.pl job per input row on an SGE cluster
 qiime2.sh               Main per-target pipeline (import through diversity/DA)
 bin/R/                  R helper scripts (rarefaction depth, diversity, DA, plots)
 bin/perl/               Perl helper scripts (sample filtering, result merging)
@@ -97,10 +97,14 @@ LICENSE                 GNU GPL v3
 
 1. Edit `config.sh` to match your environment (conda profile, QIIME2 conda
    environment name, R library path, `LIBSTDCXX_LIB`).
-2. Prepare `input.tsv` (tab-separated, one row per analysis) and, for each
-   target, a `Data/<qiime2_conda_env>/<target>/` folder containing:
-   - `input/`: raw fastq.gz files;
-   - `mapping.tsv`: sample metadata, QIIME2-compatible types;
+2. Prepare `input.tsv` (tab-separated, one row per analysis; example:
+   `input_alterfi.tsv`). The columns after the last header are sample filters
+   (`mapping.tsv` column, value). For each target, create a
+   `Data/<qiime2_conda_env>/<target>/` folder containing:
+   - `input/`: raw fastq.gz files, without subfolders, with Casava names
+     (`<sample>_S1_L001_R1_001.fastq.gz`, `<sample>_S1_L001_R2_001.fastq.gz`);
+   - `mapping.tsv`: sample metadata; the second line must be the QIIME2
+     `#q2:types` row;
    - `Filter/Features/<name>`: taxa to keep, for the `<name>` given in the
      `filtFeatures_val` column (e.g. a file `Bacteria_Silva` containing
      `d__Bacteria`).
@@ -115,6 +119,7 @@ LICENSE                 GNU GPL v3
    source config.sh && activate_qiime2
    perl launch_multiqsub.pl input.tsv
    ```
+   Adapt the `#$` lines of `launch.pl` (queue, threads, memory) to the cluster.
    The rows of a target share the first steps (import, denoising, taxonomy):
    run one row per target first, then the others.
 
@@ -190,7 +195,9 @@ Classifiers are stored under
 `Alterfi_BactFerm`, 16S, and `Alterfi_EukFerment`, 18S).
 
 - Raw sequences: <https://doi.org/10.57745/QOXZE0> (`BactFermMan*.tar` for
-  `Alterfi_BactFerm`, `EukFermentMan*.tar` for `Alterfi_EukFerment`).
+  `Alterfi_BactFerm`, `EukFermentMan*.tar` for `Alterfi_EukFerment`). Put the
+  files of both archives of a target in its `input/` folder and rename them:
+  `24F_R1.fastq.gz` becomes `24F_S1_L001_R1_001.fastq.gz`.
 - `mapping.tsv` columns used: `Fermentation_run`, `Animal`,
   `ConservationTime`, `FermentationTime`, `ConservationTime_FermentationTime`,
   `Protectant`, `TemperatureConservation`.
@@ -209,6 +216,10 @@ export ANCOMBC_VERSION=2.9.1
 # First row of each target: shared steps
 awk -F'\t' '!seen[$1]++' input_alterfi.tsv > input_alterfi_first.tsv
 perl launch_multiqsub.pl input_alterfi_first.tsv
+
+# When these jobs are finished: first row of each domain
+awk -F'\t' '!seen[$1 FS $24]++' input_alterfi.tsv > input_alterfi_domains.tsv
+perl launch_multiqsub.pl input_alterfi_domains.tsv
 
 # When these jobs are finished: all analyses
 perl launch_multiqsub.pl input_alterfi.tsv

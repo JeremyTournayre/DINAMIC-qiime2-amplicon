@@ -10,8 +10,8 @@
 # Usage (called by qiime2.sh):
 #   perl summary_results.pl <taxon_dir> <comparison_col> <filter_name>
 #
-# NOTE: ConcatVar MUST remain the last column of mapping.tsv so that
-# $title[$#title] eq "ConcatVar" correctly identifies the label column.
+# If the last column of mapping.tsv is named ConcatVar, it is used as the
+# sample label; otherwise the sample ID is used.
 
 use strict;
 use warnings;

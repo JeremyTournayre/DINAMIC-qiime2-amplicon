@@ -58,9 +58,8 @@ library(cowplot)
 # ANCOMBC: version ANCOMBC_VERSION (config.sh), official source downloaded
 # once into ANCOMBC_SRC_DIR by bin/get_ancombc.sh. It is read with source()
 # rather than installed: ANCOMBC < 2.16 cannot be installed next to
-# CVXR >= 1.9 (it imports CVXR::solve, used only by the trend test, not run
-# here: do not set trend = TRUE with 2.9.1 and CVXR >= 1.9, its CVXR::solve
-# call fails inside try() and the trend estimates silently become 0).
+# CVXR >= 1.9 (it imports CVXR::solve, used only by the trend test, which is
+# not run here).
 # Missing settings (config.sh not sourced) are an error, so that the
 # version never changes silently.
 pipeline_dir    <- Sys.getenv("PIPELINE_DIR")
@@ -336,13 +335,6 @@ for (i in 2:length(taxa)) {
 
     if (nrow(tax_table(physeq_filtered)) > 1) {
         otu_physeq_filtered_aggr_matr <- as(otu_table(physeq_filtered), "matrix")
-        # mapping <- data.frame(sample_data(physeq_filtered))
-        # Use meta_df's already-corrected group column (see the "NA" as a
-        # literal category fix above) rather than re-reading it from
-        # physeq_filtered's sample_data, which would reintroduce the same
-        # literal-"NA"-turned-into-real-NA problem for every DESeq2/
-        # IndicSpecies/LEfSe comparison below.
-
         mapping <- as(sample_data(physeq_filtered), "data.frame")
         if (use_block) mapping[[block_var]] <- factor(as.character(mapping[[block_var]]))
 
@@ -394,7 +386,7 @@ for (i in 2:length(taxa)) {
             # The poscounts retry can fail too (e.g. a sample with no read at
             # this level, or a dispersion fit that does not converge): skip
             # DESeq2 for this level and record why, so that ANCOM-BC2,
-            # IndicSpecies and LEfSe still run (behaviour of the 2025 code).
+            # IndicSpecies and LEfSe still run.
             tryCatch({
                 dds_tmp <- DESeqDataSetFromMatrix(
                     countData = otu_physeq_filtered_aggr_matr,
@@ -635,7 +627,6 @@ for (i in 2:length(taxa)) {
                     zi[[paste0("MeanRelAb_pct_", g)]] <- ifelse(is.na(idx), NA,
                         rowMeans(rel_full[idx, s_g, drop = FALSE]) * 100)
                 }
-                # cbind.data.frame already uses check.names = FALSE.
                 zi <- cbind(name = zi$taxon, `Stat on taxa` = taxa[i],
                             zi[, setdiff(names(zi), "taxon"), drop = FALSE])
                 struc_zero_all <- if (exists("struc_zero_all")) rbind(struc_zero_all, zi) else zi

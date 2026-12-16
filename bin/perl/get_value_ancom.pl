@@ -82,6 +82,5 @@ if ($ARGV[3] eq "no") {
     }
 }
 
-# "All" is always appended last (load-bearing: qiime2.sh processes it last
-# so that the conda environment state at loop end is predictable).
+# "All" is always last: qiime2.sh processes it last.
 print $res . " All";

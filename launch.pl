@@ -28,12 +28,6 @@
 # Typical usage:
 #   perl launch.pl input.tsv
 
-#### -pe thread 4
-#### -q long.q
-#### -pe thread 20
-#### -q infinit.q
-#### -l h_vmem=40G
-#### -l mem_free=160G
 use strict;
 use warnings;
 

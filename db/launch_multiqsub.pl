@@ -5,16 +5,13 @@
 #
 # Author: Jeremy Tournayre
 #
-# IMPORTANT: activate the QIIME2 environment you want to build under BEFORE
-# running this script:
+# Activate the QIIME2 environment to build under before running this script:
 #   source ../config.sh
 #   activate_qiime2
 #   perl launch_multiqsub.pl input.tsv
 #
-# Each qsub job starts in a fresh shell that does NOT inherit CONDA_ENV_QIIME2
-# from your interactive shell. This script reads it here (from the currently
-# active environment) and passes it explicitly to every submitted job via
-# `qsub -v`, so all jobs build under the SAME QIIME2 version you activated.
+# CONDA_ENV_QIIME2 is passed to every job with `qsub -v`, so all jobs build
+# under the same QIIME2 version.
 #
 # Usage:  perl launch_multiqsub.pl [input_file]   (defaults to input.tsv)
 #
@@ -25,8 +22,7 @@
 use strict;
 use warnings;
 
-# Capture the QIIME2 environment the person activated in THIS shell, before
-# any qsub job is submitted. Each job will be told to use this exact value.
+# The QIIME2 environment must be set in this shell.
 my $conda_env_qiime2 = $ENV{'CONDA_ENV_QIIME2'};
 if (!defined($conda_env_qiime2) || !length($conda_env_qiime2)) {
     die "CONDA_ENV_QIIME2 is not set in this shell. Run 'source ../config.sh && activate_qiime2' first.\n";
@@ -51,10 +47,7 @@ while (<F>) {
     print O $_ . "\n";
     close(O);
 
-    # Submit one job per DB target; each job runs launch_db.pl on its
-    # single-row file. -v CONDA_ENV_QIIME2=... explicitly injects the
-    # captured value into the job's environment, so it does NOT fall back
-    # to config.sh's default inside the fresh qsub shell.
+    # One job per DB target.
     system("qsub -v CONDA_ENV_QIIME2=$conda_env_qiime2 launch_db.pl " . $split_dir . "/" . $i);
 }
 close(F);

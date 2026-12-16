@@ -27,12 +27,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config.sh"
 activate_qiime2
 
 # --- Inputs ------------------------------------------------------------------
-# Resolved to an ABSOLUTE path immediately: TARGET_DIR is used to build
-# TMPDIR below, which stays exported (and re-read by subprocesses) long
-# after this script `cd`s into $TARGET_DIR/QIIME2. A relative TARGET_DIR
-# would make TMPDIR resolve relative to the NEW working directory once
-# subprocesses read it, doubling up the path (e.g.
-# .../QIIME2/Data/<env>/<target>/tmp/... instead of .../<target>/tmp/...).
+# Absolute path: TMPDIR is built from it and the script changes directory below.
 TARGET_DIR="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"   # Data/<target>, absolute
 RUN_CONF="$2"       # per-target parameter file written by launch.pl
 
