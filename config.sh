@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# config.sh - central configuration for the holoruminant QIIME2 pipeline.
+# config.sh - central configuration for the QIIME2 amplicon pipeline.
 #
 # Author: Jeremy Tournayre
 #

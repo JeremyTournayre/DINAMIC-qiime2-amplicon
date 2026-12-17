@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# qiime2.sh - per-target QIIME2 amplicon pipeline (holoruminant).
+# qiime2.sh - per-target QIIME2 amplicon pipeline.
 #
 # Author: Jeremy Tournayre
 #
