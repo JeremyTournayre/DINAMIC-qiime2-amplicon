@@ -191,7 +191,11 @@ Classifiers are stored under
 
 ## Alterfi article
 
-`input_alterfi.tsv` lists the analyses of the Alterfi article (two targets:
+In this repository, "Alterfi article" refers to: Tournayre, Popova et al.,
+"Preserved strained rumen fluid supports in vitro fermentation screening while
+partly retaining donor-specific microbial profiles: a pilot study".
+
+`input_alterfi.tsv` lists the analyses of this article (two targets:
 `Alterfi_BactFerm`, 16S, and `Alterfi_EukFerment`, 18S).
 
 - Raw sequences: <https://doi.org/10.57745/QOXZE0> (`BactFermMan*.tar` for
